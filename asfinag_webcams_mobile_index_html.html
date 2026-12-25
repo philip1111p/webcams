@@ -1,0 +1,727 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+  <title>ASFINAG Webcams Mobile</title>
+  <meta name="theme-color" content="#0b0d14" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href='data:application/manifest+json,{"name":"ASFINAG Webcams","short_name":"Webcams","start_url":".","display":"standalone","background_color":"#0b0d14","theme_color":"#0b0d14"}' />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+  <style>
+    :root {
+      --bg: #0b0d14;
+      --glass: rgba(255, 255, 255, 0.07);
+      --glass-strong: rgba(15, 19, 30, 0.88);
+      --border: rgba(255, 255, 255, 0.14);
+      --text: #f8fafc;
+      --muted: rgba(255, 255, 255, 0.62);
+      --accent: #3b82f6;
+      --emerald: #34d399;
+      --star: #f59e0b;
+      --nav-h: 66px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background:
+        radial-gradient(circle at 15% 5%, rgba(59, 130, 246, 0.25), transparent 40%),
+        radial-gradient(circle at 85% 20%, rgba(16, 185, 129, 0.16), transparent 42%),
+        linear-gradient(160deg, #0b0e17 0%, #121726 55%, #090b11 100%);
+      background-attachment: fixed;
+      padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 12px);
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+      background: var(--glass-strong);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    .app-title { font-size: 18px; font-weight: 700; margin: 0; }
+    .top-actions { display: flex; align-items: center; gap: 6px; }
+    .pill {
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .pill.live { color: var(--emerald); border-color: rgba(52, 211, 153, 0.35); background: rgba(16, 185, 129, 0.12); }
+    .icon-round {
+      width: 36px; height: 36px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--glass); color: #fff;
+      display: inline-flex; align-items: center; justify-content: center; font-size: 16px; cursor: pointer;
+    }
+    .search-row { display: flex; gap: 8px; }
+    .search-input {
+      flex: 1; height: 40px; border-radius: 12px; border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.06); color: #fff; padding: 0 12px; font-size: 14px; outline: none;
+    }
+    .sort-select {
+      height: 40px; border-radius: 12px; border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.08); color: #fff; padding: 0 10px; font-size: 13px;
+    }
+    .sort-select option { background: #141926; color: #fff; }
+
+    .chip-strip { display: flex; gap: 7px; overflow-x: auto; padding: 10px 14px 4px; scrollbar-width: none; }
+    .chip-strip::-webkit-scrollbar { display: none; }
+    .chip {
+      flex: 0 0 auto; height: 36px; padding: 0 14px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--glass); color: var(--text);
+      font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
+    }
+    .chip.active {
+      background: linear-gradient(135deg, #3b82f6, #2563eb);
+      border-color: rgba(147, 197, 253, 0.55); color: #fff;
+    }
+    .chip.fav-road { border-color: rgba(245, 158, 11, 0.55); color: #fde68a; }
+
+    .view { display: none; padding: 10px 14px; }
+    .view.active { display: block; }
+    .feed { display: flex; flex-direction: column; gap: 12px; }
+    .cam-card { background: var(--glass); border: 1px solid var(--border); border-radius: 18px; overflow: hidden; }
+    .cam-img-wrap { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #0a0c12; }
+    .cam-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .cam-fallback { display: none; width: 100%; height: 100%; align-items: center; justify-content: center; color: var(--muted); font-size: 13px; }
+    .cam-img-wrap.broken .cam-img { display: none; }
+    .cam-img-wrap.broken .cam-fallback { display: flex; }
+    .road-badge {
+      position: absolute; top: 10px; left: 10px;
+      background: rgba(11, 14, 23, 0.82); border: 1px solid rgba(255, 255, 255, 0.2);
+      padding: 4px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; color: #fff;
+    }
+    .fav-btn {
+      position: absolute; top: 8px; right: 8px; width: 38px; height: 38px; border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.24); background: rgba(11, 14, 23, 0.78);
+      color: #fff; font-size: 18px; display: flex; align-items: center; justify-content: center;
+    }
+    .fav-btn.is-fav { color: var(--star); border-color: var(--star); }
+    .cam-body { padding: 11px 13px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .cam-text { min-width: 0; }
+    .cam-title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cam-sub { font-size: 12px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .map-link-btn {
+      flex: 0 0 auto; width: 38px; height: 38px; border-radius: 10px;
+      background: rgba(255, 255, 255, 0.08); border: 1px solid var(--border);
+      color: #fff; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font-size: 16px;
+    }
+
+    #map {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: calc(100vh - 210px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+      min-height: 380px;
+      border-radius: 18px;
+      border: 1px solid var(--border);
+    }
+    .cam-pin { width: 22px; height: 22px; border-radius: 50%; border: 3px solid #fff; background: #2563eb; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5); }
+    .cam-pin.fav { background: #f59e0b; width: 26px; height: 26px; }
+    .map-popup { width: 210px; color: #111; font-family: system-ui, sans-serif; }
+    .map-popup img { width: 100%; height: 118px; object-fit: cover; border-radius: 6px; margin-bottom: 6px; background: #111; }
+    .map-popup button { width: 100%; padding: 8px; border: none; border-radius: 8px; background: #2563eb; color: #fff; font-weight: 600; margin-top: 6px; }
+
+    .panel { background: var(--glass); border: 1px solid var(--border); border-radius: 18px; padding: 16px; margin-bottom: 12px; }
+    .panel h3 { margin: 0 0 8px; font-size: 15px; }
+    .panel p { margin: 0 0 12px; font-size: 13px; color: var(--muted); line-height: 1.45; }
+    textarea {
+      width: 100%; min-height: 110px; border-radius: 12px; border: 1px solid var(--border);
+      background: rgba(9, 12, 20, 0.8); color: #fff; padding: 10px;
+      font-size: 12px; font-family: ui-monospace, monospace; margin-bottom: 10px;
+    }
+    .btn {
+      width: 100%; height: 46px; border-radius: 12px; border: 1px solid var(--border);
+      background: var(--glass); color: #fff; font-size: 14px; font-weight: 600;
+      display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 8px; cursor: pointer;
+    }
+    .btn.primary { background: linear-gradient(135deg, #3b82f6, #2563eb); border-color: rgba(147, 197, 253, 0.45); }
+    .btn.danger { color: #fca5a5; border-color: rgba(239, 68, 68, 0.35); }
+    .tirol-list { display: flex; flex-wrap: wrap; gap: 7px; }
+    .tirol-link {
+      text-decoration: none; color: #f8fafc; background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border); padding: 7px 11px; border-radius: 999px; font-size: 12px;
+    }
+
+    .bottom-nav {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+      height: calc(var(--nav-h) + env(safe-area-inset-bottom));
+      padding-bottom: env(safe-area-inset-bottom);
+      background: var(--glass-strong); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+      border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(4, 1fr);
+    }
+    .nav-btn {
+      background: none; border: none; color: var(--muted);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 3px; font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+    .nav-btn .ico { font-size: 20px; line-height: 1; }
+    .nav-btn.active { color: #60a5fa; }
+
+    .lightbox { display: none; position: fixed; inset: 0; z-index: 9999; background: #000; flex-direction: column; }
+    .lightbox.open { display: flex; }
+    .lb-top {
+      padding: calc(10px + env(safe-area-inset-top)) 12px 10px;
+      display: flex; align-items: center; gap: 8px;
+      background: rgba(15, 19, 30, 0.92); border-bottom: 1px solid var(--border);
+    }
+    .lb-title { flex: 1; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lb-stage { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; touch-action: pan-y; }
+    .lb-stage img { width: 100%; height: 100%; object-fit: contain; }
+    .lb-bottom {
+      padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
+      background: rgba(15, 19, 30, 0.92); border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;
+    }
+    .lb-action { height: 46px; border-radius: 12px; border: 1px solid var(--border); background: var(--glass); color: #fff; font-size: 14px; font-weight: 600; }
+
+    .empty {
+      text-align: center; padding: 36px 18px; color: var(--muted);
+      background: var(--glass); border: 1px dashed var(--border); border-radius: 18px;
+      font-size: 14px; line-height: 1.5;
+    }
+    .toast {
+      display: none; position: fixed; left: 50%; transform: translateX(-50%);
+      bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 14px); z-index: 10000;
+      background: #1e293b; color: #fff; border: 1px solid var(--border);
+      padding: 9px 14px; border-radius: 999px; font-size: 13px; white-space: nowrap;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+    .toast.show { display: block; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-row">
+      <h1 class="app-title">ASFINAG Webcams</h1>
+      <div class="top-actions">
+        <span class="pill live" id="countdownPill">⏱ 60s</span>
+        <button class="icon-round" id="locBtn" title="Standort verwenden (Kameras in der Nähe)">📍</button>
+        <button class="icon-round" id="favRoadToggle" title="Straße als Favorit anpinnen">☆</button>
+        <button class="icon-round" id="refreshBtn" title="Bilder neu laden">↻</button>
+      </div>
+    </div>
+    <div class="search-row">
+      <input id="searchInput" class="search-input" type="search" placeholder="Suche (z. B. Matrei, Brenner, km)..." />
+      <select id="sortOrder" class="sort-select" title="Sortierung">
+        <option value="km_asc">km ↑</option>
+        <option value="km_desc">km ↓</option>
+        <option value="name_asc">A–Z</option>
+      </select>
+    </div>
+  </header>
+
+  <div class="chip-strip" id="roadChips"></div>
+
+  <section id="viewCams" class="view active">
+    <div id="feed" class="feed"></div>
+    <div id="emptyCams" class="empty" style="display:none;">
+      Noch keine Kameras geladen.<br>Tippe unten auf <strong>Import</strong>, um deine <code>webcams.json</code> zu laden.
+    </div>
+  </section>
+
+  <section id="viewMap" class="view">
+    <div id="map"></div>
+  </section>
+
+  <section id="viewFavs" class="view">
+    <div id="favFeed" class="feed"></div>
+    <div id="emptyFavs" class="empty" style="display:none;">Noch keine Favoriten gespeichert.</div>
+  </section>
+
+  <section id="viewImport" class="view">
+    <div class="panel">
+      <h3>JSON-Daten laden (dauerhaft in IndexedDB)</h3>
+      <p>Lade die Antwort von <code>webcams?language=atDE</code> als Datei oder füge sie direkt ein – sie bleibt nach dem Aktualisieren gespeichert.</p>
+      <label class="btn primary" style="cursor:pointer;">
+        📂 JSON-Datei auswählen
+        <input id="fileInput" type="file" accept=".json,application/json" hidden />
+      </label>
+      <textarea id="jsonPaste" placeholder='[{"wcs_id":"BRENNERO-Cam-1","km":1,...}]'></textarea>
+      <button class="btn" id="applyPasteBtn">Übernehmen & speichern</button>
+      <button class="btn" id="exportBackupBtn">💾 Backup (Kameras + Favoriten) exportieren</button>
+      <button class="btn danger" id="clearStorageBtn">Gespeicherte Kameras löschen</button>
+    </div>
+    <div class="panel">
+      <h3>🏔 Land Tirol – Bezirk Innsbruck-Land & Stadt</h3>
+      <div class="tirol-list" id="tirolList"></div>
+    </div>
+  </section>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="viewCams"><span class="ico">📹</span>Kameras</button>
+    <button class="nav-btn" data-tab="viewMap"><span class="ico">🗺</span>Karte</button>
+    <button class="nav-btn" data-tab="viewFavs"><span class="ico">★</span>Favoriten</button>
+    <button class="nav-btn" data-tab="viewImport"><span class="ico">⚙️</span>Import</button>
+  </nav>
+
+  <div id="lightbox" class="lightbox">
+    <div class="lb-top">
+      <div id="lbTitle" class="lb-title"></div>
+      <button class="icon-round" id="lbFavBtn">☆</button>
+      <button class="icon-round" id="lbCloseBtn">✕</button>
+    </div>
+    <div class="lb-stage" id="lbStage">
+      <img id="lbImg" alt="Webcam Vollbild" />
+    </div>
+    <div class="lb-bottom">
+      <button class="lb-action" id="lbPrevBtn">◀ Zurück</button>
+      <button class="lb-action" id="lbRefreshBtn">↻ Neu</button>
+      <button class="lb-action" id="lbNextBtn">Weiter ▶</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const DB_NAME = 'asfinag_webcams_db';
+    const DB_STORE = 'cams';
+    const DB_KEY = 'all_webcams';
+    const STORAGE_KEY = 'asfinag_all_webcams_v2';
+    const FAV_KEY = 'asfinag_fav_webcams_v2';
+    const FAV_ROADS_KEY = 'asfinag_fav_roads_v1';
+    const BASE_ORIGIN = 'https://www.asfinag.at';
+
+    const TIROL_BASE = 'https://www.tirol.gv.at/verkehr/strassenbau-und-strassenerhaltung/webcams/webcams-bezirk-innsbruck-land-mit-stadt/';
+    const TIROL_ROADS = [
+      { code: 'B177', name: 'B 177 Seefeld', slug: 'b-177-seefelder-strasse/' },
+      { code: 'B182', name: 'B 182 Brenner', slug: 'b-182-brennerstrasse/' },
+      { code: 'B189', name: 'B 189 Mieming', slug: 'b-189-mieminger-strasse/' },
+      { code: 'L10', name: 'L 10 Gschnitztal', slug: 'l-10-gschnitztalstrasse/' },
+      { code: 'L13', name: 'L 13 Sellrain', slug: 'l-13-sellraintalstrasse/' },
+      { code: 'L32', name: 'L 32 Aldrans', slug: 'l-32-aldranser-strasse/' },
+      { code: 'L35', name: 'L 35 Buchen', slug: 'l-35-buchener-strasse/' },
+      { code: 'L38', name: 'L 38 Ellbögen', slug: 'l-38-ellboegener-strasse/' },
+      { code: 'L228', name: 'L 228 Navis', slug: 'l-228-naviser-strasse/' },
+      { code: 'L229', name: 'L 229 Schmirn', slug: 'l-229-schmirntalstrasse/' },
+      { code: 'L231', name: 'L 231 Obernberg', slug: 'l-231-obernbergtalstrasse/' },
+      { code: 'L232', name: 'L 232 Ranalt', slug: 'l-232-ranalter-strasse/' },
+      { code: 'L233', name: 'L 233 Oberperfuss', slug: 'l-233-oberperfer-strasse/' }
+    ];
+
+    const compactCam = (c) => ({
+      wcs_id: c.wcs_id,
+      webcam_name: c.webcam_name,
+      position_txt: c.position_txt,
+      direction_txt: c.direction_txt,
+      road_id: c.road_id,
+      km: c.km,
+      wgs84_lat: c.wgs84_lat,
+      wgs84_lon: c.wgs84_lon,
+      url_campic: c.url_campic,
+      url_singlescreen: c.url_singlescreen,
+      updatetime: c.updatetime
+    });
+
+    function openDB() {
+      return new Promise((res, rej) => {
+        if (!window.indexedDB) return rej(new Error('No IndexedDB'));
+        const r = indexedDB.open(DB_NAME, 1);
+        r.onupgradeneeded = () => {
+          const db = r.result;
+          if (!db.objectStoreNames.contains(DB_STORE)) db.createObjectStore(DB_STORE);
+        };
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => rej(r.error);
+      });
+    }
+    async function idbSet(key, data) {
+      const db = await openDB();
+      return new Promise((res, rej) => {
+        const tx = db.transaction(DB_STORE, 'readwrite');
+        tx.objectStore(DB_STORE).put(data, key);
+        tx.oncomplete = () => res();
+        tx.onerror = () => rej(tx.error);
+      });
+    }
+    async function idbGet(key) {
+      const db = await openDB();
+      return new Promise((res, rej) => {
+        const tx = db.transaction(DB_STORE, 'readonly');
+        const q = tx.objectStore(DB_STORE).get(key);
+        q.onsuccess = () => res(q.result ?? null);
+        q.onerror = () => rej(q.error);
+      });
+    }
+    async function idbSave(data) { return idbSet(DB_KEY, data); }
+    async function idbLoad() { return idbGet(DB_KEY); }
+    async function idbClear() {
+      const db = await openDB();
+      return new Promise((res) => {
+        const tx = db.transaction(DB_STORE, 'readwrite');
+        tx.objectStore(DB_STORE).delete(DB_KEY);
+        tx.oncomplete = () => res();
+      });
+    }
+    async function saveFavs() {
+      const arr = [...favIds];
+      try { localStorage.setItem(FAV_KEY, JSON.stringify(arr)); } catch {}
+      try { await idbSet(FAV_KEY, arr); } catch {}
+    }
+    async function saveFavRoads() {
+      const arr = [...favRoads];
+      try { localStorage.setItem(FAV_ROADS_KEY, JSON.stringify(arr)); } catch {}
+      try { await idbSet(FAV_ROADS_KEY, arr); } catch {}
+    }
+
+    let allCams = [], filteredCams = [], activeList = [], favIds = new Set(), favRoads = new Set();
+    let selectedRoad = '', currentTab = 'viewCams', currentIdx = -1, cacheBust = false, countdown = 60;
+    let map = null, markerCluster = null, googleStreet = null, googleHybrid = null, isSat = false;
+    let userLat = null, userLon = null, userMarker = null;
+
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    const toUrl = (u) => !u ? '' : /^https?:\/\//i.test(u) ? u : `${BASE_ORIGIN}${u.startsWith('/') ? '' : '/'}${u}`;
+    const withBust = (u, bust) => (!u || !bust) ? u : `${u}${u.includes('?') ? '&' : '?'}t=${Date.now()}`;
+    const camId = (c) => String(c.wcs_id || c.webcam_name || `${c.road_id}_${c.km}_${c.direction}`);
+    const parseKm = (c) => { const n = Number(String(c.km ?? '').replace(',', '.')); return Number.isFinite(n) ? n : Infinity; };
+    const mapLink = (c) => (c.wgs84_lat != null && c.wgs84_lon != null) ? `https://www.google.com/maps?q=${encodeURIComponent(`${c.wgs84_lat},${c.wgs84_lon}`)}` : '';
+
+    function getRoadCode(c) {
+      for (const raw of [c.position_txt, c.webcam_name, c.wcs_id, c.road_id]) {
+        const m = String(raw || '').toUpperCase().match(/\b([AS])\s?0*(\d{1,2})\b/);
+        if (m) return `${m[1]}${m[2]}`;
+      }
+      if (c.wcs_id && /BRENNERO/i.test(c.wcs_id)) return 'A13';
+      return c.road_id ? String(c.road_id).toUpperCase() : 'SONSTIGE';
+    }
+
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371, dLat = (lat2 - lat1) * Math.PI / 180, dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function requestLocation() {
+      if (!navigator.geolocation) { toast('Standort nicht unterstützt'); return; }
+      toast('Suche Standort...');
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          userLat = pos.coords.latitude;
+          userLon = pos.coords.longitude;
+          $('locBtn').style.color = '#34d399';
+          selectedRoad = '__NEAR__';
+          renderChips();
+          applyFilters();
+          if (map) {
+            if (userMarker) map.removeLayer(userMarker);
+            userMarker = L.circleMarker([userLat, userLon], { radius: 9, color: '#fff', weight: 3, fillColor: '#10b981', fillOpacity: 1 })
+              .addTo(map).bindPopup('<strong>Dein Standort</strong>');
+            map.setView([userLat, userLon], 11);
+          }
+          toast('Standort aktiv – Nähe sortiert');
+        },
+        () => toast('Standort konnte nicht ermittelt werden'),
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    }
+
+    let toastTimer = null;
+    function toast(msg) {
+      const el = $('toast'); el.textContent = msg; el.classList.add('show');
+      clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+    }
+
+    function extractList(raw) {
+      if (Array.isArray(raw)) return raw;
+      if (raw && typeof raw === 'object') {
+        for (const k of ['webcams', 'items', 'results', 'data']) if (Array.isArray(raw[k])) return raw[k];
+        return Object.values(raw).find(Array.isArray) || [];
+      }
+      return [];
+    }
+
+    async function setData(raw, persist = true) {
+      if (raw && !Array.isArray(raw) && raw.webcams && (raw.favIds || raw.favRoads)) {
+        if (Array.isArray(raw.favIds)) { favIds = new Set(raw.favIds.map(String)); await saveFavs(); }
+        if (Array.isArray(raw.favRoads)) { favRoads = new Set(raw.favRoads.map(String)); await saveFavRoads(); }
+        raw = raw.webcams;
+      }
+      const compact = extractList(raw).map(compactCam);
+      allCams = compact.map(c => ({ ...c, _road: getRoadCode(c), _id: camId(c), _kmNum: parseKm(c) }));
+      if (persist) {
+        let ok = false;
+        try { await idbSave(compact); ok = true; } catch {}
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(compact)); ok = true; } catch {}
+        toast(ok ? `${allCams.length} Kameras gespeichert` : 'Browser blockiert Speicher (file://)');
+      }
+      renderChips();
+      applyFilters();
+    }
+
+    function renderChips() {
+      const roads = [...new Set(allCams.map(c => c._road).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de', { numeric: true }));
+      const sorted = [...roads.filter(r => favRoads.has(r)), ...roads.filter(r => !favRoads.has(r))];
+      const nearChip = `<button class="chip ${selectedRoad === '__NEAR__' ? 'active' : ''}" data-road="__NEAR__">📍 Nähe</button>`;
+      const tirolChips = TIROL_ROADS.map(r => `<a class="chip" href="${esc(TIROL_BASE + r.slug)}" target="_blank" rel="noreferrer" style="text-decoration:none;">🏔 ${esc(r.code)}</a>`).join('');
+      $('roadChips').innerHTML =
+        nearChip +
+        `<button class="chip ${selectedRoad === '' ? 'active' : ''}" data-road="">Alle (${allCams.length})</button>` +
+        sorted.map(r => {
+          const f = favRoads.has(r);
+          return `<button class="chip ${f ? 'fav-road' : ''} ${selectedRoad === r ? 'active' : ''}" data-road="${esc(r)}">${f ? '★ ' : ''}${esc(r)}</button>`;
+        }).join('') +
+        tirolChips;
+      const btn = $('favRoadToggle'), af = selectedRoad && selectedRoad !== '__NEAR__' && favRoads.has(selectedRoad);
+      btn.textContent = af ? '★' : '☆';
+      btn.style.color = af ? '#f59e0b' : '#fff';
+      btn.style.opacity = (selectedRoad && selectedRoad !== '__NEAR__') ? '1' : '0.4';
+    }
+
+    function applyFilters() {
+      const q = $('searchInput').value.trim().toLowerCase();
+      const sort = $('sortOrder').value;
+      const isNear = selectedRoad === '__NEAR__';
+      filteredCams = allCams.filter(c => {
+        if (isNear && userLat != null && userLon != null) {
+          const lat = Number(c.wgs84_lat), lon = Number(c.wgs84_lon);
+          if (!Number.isFinite(lat) || !Number.isFinite(lon)) return false;
+          c._dist = haversineKm(userLat, userLon, lat, lon);
+          if (c._dist > 35) return false;
+        }
+        return (isNear || !selectedRoad || c._road === selectedRoad) &&
+          (!q || `${c._road} ${c.wcs_id || ''} ${c.webcam_name || ''} ${c.position_txt || ''} ${c.direction_txt || ''} ${c.km ?? ''}`.toLowerCase().includes(q));
+      });
+      filteredCams.sort((a, b) => {
+        if (isNear && userLat != null && userLon != null) return (a._dist ?? Infinity) - (b._dist ?? Infinity);
+        if (sort === 'name_asc') return String(a.webcam_name || a.wcs_id || '').localeCompare(String(b.webcam_name || b.wcs_id || ''), 'de');
+        if (!selectedRoad && a._road !== b._road) return a._road.localeCompare(b._road, 'de', { numeric: true });
+        const d = a._kmNum - b._kmNum;
+        if (d !== 0 && Number.isFinite(d)) return sort === 'km_desc' ? -d : d;
+        return String(a.webcam_name || a.wcs_id || '').localeCompare(String(b.webcam_name || b.wcs_id || ''), 'de');
+      });
+      renderFeed('feed', 'emptyCams', filteredCams);
+      renderFeed('favFeed', 'emptyFavs', allCams.filter(c => favIds.has(c._id)));
+      if (currentTab === 'viewMap') renderMap();
+    }
+
+    function renderFeed(feedId, emptyId, list) {
+      const feed = $(feedId), empty = $(emptyId);
+      if (!list.length) { feed.innerHTML = ''; empty.style.display = 'block'; return; }
+      empty.style.display = 'none';
+      feed.innerHTML = list.map((c, idx) => {
+        const url = withBust(toUrl(c.url_campic || c.url_singlescreen || ''), cacheBust);
+        const title = c.webcam_name || c.wcs_id || 'Kamera';
+        const km = Number.isFinite(c._kmNum) ? `km ${c.km}` : '';
+        const meta = [km, c.direction_txt || c.position_txt].filter(Boolean).join(' · ');
+        const isFav = favIds.has(c._id);
+        const mUrl = mapLink(c);
+        return `
+          <article class="cam-card" data-idx="${idx}" data-source="${feedId}">
+            <div class="cam-img-wrap">
+              <span class="road-badge">${esc(c._road)}${km ? ' · ' + esc(km) : ''}</span>
+              <button class="fav-btn ${isFav ? 'is-fav' : ''}" data-fav="${esc(c._id)}">${isFav ? '★' : '☆'}</button>
+              <img class="cam-img" loading="lazy" decoding="async" src="${esc(url)}" alt="${esc(title)}" onerror="this.parentElement.classList.add('broken')" />
+              <div class="cam-fallback">Bild derzeit nicht verfügbar</div>
+            </div>
+            <div class="cam-body">
+              <div class="cam-text">
+                <div class="cam-title">${esc(title)}</div>
+                <div class="cam-sub">${esc(meta)}</div>
+              </div>
+              ${mUrl ? `<a class="map-link-btn" href="${esc(mUrl)}" target="_blank" rel="noreferrer" data-stop="1">📍</a>` : ''}
+            </div>
+          </article>`;
+      }).join('');
+    }
+
+    function initMap() {
+      if (map || typeof L === 'undefined') return;
+      map = L.map('map').setView([47.2692, 11.4041], 9);
+      googleStreet = L.tileLayer('https://mt{s}.google.com/vt/lyrs=m,traffic&x={x}&y={y}&z={z}', { subdomains: ['0','1','2','3'], maxZoom: 20 });
+      googleHybrid = L.tileLayer('https://mt{s}.google.com/vt/lyrs=y,traffic&x={x}&y={y}&z={z}', { subdomains: ['0','1','2','3'], maxZoom: 20 });
+      googleStreet.addTo(map);
+      const satCtrl = L.control({ position: 'bottomleft' });
+      satCtrl.onAdd = () => {
+        const div = L.DomUtil.create('div');
+        div.innerHTML = `<button style="background:#fff;color:#111;border:none;border-radius:8px;padding:8px 12px;font-weight:700;">🛰 Satellit</button>`;
+        L.DomEvent.disableClickPropagation(div);
+        div.firstChild.onclick = () => {
+          isSat = !isSat;
+          if (isSat) { map.removeLayer(googleStreet); googleHybrid.addTo(map); div.firstChild.textContent = '🗺 Karte'; }
+          else { map.removeLayer(googleHybrid); googleStreet.addTo(map); div.firstChild.textContent = '🛰 Satellit'; }
+        };
+        return div;
+      };
+      satCtrl.addTo(map);
+      markerCluster = (typeof L.markerClusterGroup === 'function')
+        ? L.markerClusterGroup({ chunkedLoading: true, maxClusterRadius: 55, disableClusteringAtZoom: 14 }).addTo(map)
+        : L.layerGroup().addTo(map);
+    }
+
+    function renderMap() {
+      initMap();
+      if (!map || !markerCluster) return;
+      markerCluster.clearLayers();
+      const bounds = [];
+      filteredCams.forEach((c, idx) => {
+        const lat = Number(c.wgs84_lat), lon = Number(c.wgs84_lon);
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+        const isFav = favIds.has(c._id), sz = isFav ? 26 : 22;
+        const icon = L.divIcon({ className: '', html: `<div class="cam-pin${isFav ? ' fav' : ''}"></div>`, iconSize: [sz, sz], iconAnchor: [sz/2, sz/2] });
+        const m = L.marker([lat, lon], { icon }).bindPopup(() =>
+          `<div class="map-popup"><img src="${esc(withBust(toUrl(c.url_campic || c.url_singlescreen || ''), cacheBust))}" /><strong>${esc(c.webcam_name || c.wcs_id || 'Kamera')}</strong><button onclick="openFromMap(${idx})">Vollbild öffnen</button></div>`
+        );
+        markerCluster.addLayer(m);
+        bounds.push([lat, lon]);
+      });
+      setTimeout(() => { map.invalidateSize(); if (bounds.length) map.fitBounds(bounds, { padding: [24, 24], maxZoom: 13 }); }, 60);
+    }
+
+    window.openFromMap = (idx) => { activeList = filteredCams; openLightbox(idx); };
+
+    function openLightbox(idx) {
+      if (!activeList.length) return;
+      currentIdx = (idx + activeList.length) % activeList.length;
+      const c = activeList[currentIdx];
+      $('lbTitle').textContent = [c._road, Number.isFinite(c._kmNum) ? `km ${c.km}` : '', c.webcam_name || c.wcs_id].filter(Boolean).join(' · ');
+      const f = favIds.has(c._id);
+      $('lbFavBtn').textContent = f ? '★' : '☆';
+      $('lbFavBtn').style.color = f ? '#f59e0b' : '#fff';
+      $('lbImg').src = withBust(toUrl(c.url_campic || c.url_singlescreen || ''), true);
+      $('lightbox').classList.add('open');
+    }
+    function closeLightbox() { $('lightbox').classList.remove('open'); $('lbImg').removeAttribute('src'); }
+
+    function refreshAll() {
+      cacheBust = true;
+      countdown = 60;
+      $('countdownPill').textContent = '⏱ 60s';
+      if ($('lightbox').classList.contains('open') && currentIdx >= 0) openLightbox(currentIdx);
+      else applyFilters();
+    }
+
+    $('roadChips').addEventListener('click', (e) => {
+      const c = e.target.closest('button.chip'); if (!c) return;
+      if (c.dataset.road === '__NEAR__' && userLat == null) { requestLocation(); return; }
+      selectedRoad = c.dataset.road; renderChips(); applyFilters();
+    });
+    $('locBtn').addEventListener('click', requestLocation);
+    $('favRoadToggle').addEventListener('click', () => {
+      if (!selectedRoad || selectedRoad === '__NEAR__') return;
+      if (favRoads.has(selectedRoad)) { favRoads.delete(selectedRoad); toast(`${selectedRoad} entfernt`); }
+      else { favRoads.add(selectedRoad); toast(`★ ${selectedRoad} angepinnt`); }
+      saveFavRoads();
+      renderChips();
+    });
+    let st = null;
+    $('searchInput').addEventListener('input', () => { clearTimeout(st); st = setTimeout(applyFilters, 180); });
+    $('sortOrder').addEventListener('change', applyFilters);
+    $('refreshBtn').addEventListener('click', () => { refreshAll(); toast('Aktualisiert'); });
+
+    document.querySelectorAll('.nav-btn').forEach(btn => btn.addEventListener('click', () => {
+      currentTab = btn.dataset.tab;
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b === btn));
+      document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === currentTab));
+      if (currentTab === 'viewMap') renderMap();
+    }));
+
+    document.addEventListener('click', (e) => {
+      const fb = e.target.closest('[data-fav]');
+      if (fb) {
+        e.stopPropagation();
+        const id = fb.dataset.fav;
+        if (favIds.has(id)) favIds.delete(id); else favIds.add(id);
+        saveFavs();
+        applyFilters();
+        return;
+      }
+      if (e.target.closest('[data-stop]')) return;
+      const card = e.target.closest('.cam-card');
+      if (card) {
+        activeList = card.dataset.source === 'favFeed' ? allCams.filter(c => favIds.has(c._id)) : filteredCams;
+        openLightbox(Number(card.dataset.idx));
+      }
+    });
+
+    $('lbCloseBtn').addEventListener('click', closeLightbox);
+    $('lbPrevBtn').addEventListener('click', () => openLightbox(currentIdx - 1));
+    $('lbNextBtn').addEventListener('click', () => openLightbox(currentIdx + 1));
+    $('lbRefreshBtn').addEventListener('click', () => openLightbox(currentIdx));
+    $('lbFavBtn').addEventListener('click', () => {
+      if (currentIdx < 0) return;
+      const id = activeList[currentIdx]._id;
+      if (favIds.has(id)) favIds.delete(id); else favIds.add(id);
+      saveFavs();
+      openLightbox(currentIdx); applyFilters();
+    });
+
+    let tx = 0;
+    $('lbStage').addEventListener('touchstart', (e) => { tx = e.changedTouches[0].clientX; }, { passive: true });
+    $('lbStage').addEventListener('touchend', (e) => {
+      const dx = e.changedTouches[0].clientX - tx;
+      if (Math.abs(dx) > 55) openLightbox(dx < 0 ? currentIdx + 1 : currentIdx - 1);
+    }, { passive: true });
+
+    $('fileInput').addEventListener('change', async (e) => {
+      const f = e.target.files?.[0]; if (!f) return;
+      try { await setData(JSON.parse(await f.text()), true); } catch { toast('Ungültige JSON-Datei'); }
+    });
+    $('applyPasteBtn').addEventListener('click', async () => {
+      try { await setData(JSON.parse($('jsonPaste').value), true); $('jsonPaste').value = ''; } catch { toast('JSON fehlerhaft'); }
+    });
+    $('exportBackupBtn').addEventListener('click', () => {
+      const payload = { webcams: allCams.map(compactCam), favIds: [...favIds], favRoads: [...favRoads] };
+      const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'webcams-backup.json';
+      a.click();
+      URL.revokeObjectURL(a.href);
+      toast('Backup gespeichert');
+    });
+    $('clearStorageBtn').addEventListener('click', async () => {
+      await idbClear().catch(() => {});
+      localStorage.removeItem(STORAGE_KEY);
+      allCams = []; renderChips(); applyFilters(); toast('Speicher geleert');
+    });
+
+    $('tirolList').innerHTML = TIROL_ROADS.map(r => `<a class="tirol-link" href="${esc(TIROL_BASE + r.slug)}" target="_blank" rel="noreferrer">${esc(r.name)} ↗</a>`).join('');
+
+    setInterval(() => {
+      if (document.hidden) return;
+      countdown -= 1;
+      if (countdown <= 0) refreshAll();
+      else $('countdownPill').textContent = `⏱ ${countdown}s`;
+    }, 1000);
+
+    (async () => {
+      try {
+        const f1 = await idbGet(FAV_KEY);
+        if (Array.isArray(f1)) favIds = new Set(f1.map(String));
+        else favIds = new Set(JSON.parse(localStorage.getItem(FAV_KEY) || '[]').map(String));
+      } catch {
+        try { favIds = new Set(JSON.parse(localStorage.getItem(FAV_KEY) || '[]').map(String)); } catch {}
+      }
+      try {
+        const fr = await idbGet(FAV_ROADS_KEY);
+        if (Array.isArray(fr)) favRoads = new Set(fr.map(String));
+        else favRoads = new Set(JSON.parse(localStorage.getItem(FAV_ROADS_KEY) || '[]').map(String));
+      } catch {
+        try { favRoads = new Set(JSON.parse(localStorage.getItem(FAV_ROADS_KEY) || '[]').map(String)); } catch {}
+      }
+      let loaded = null;
+      try { loaded = await idbLoad(); } catch {}
+      if (!loaded) { try { loaded = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch {} }
+      if (Array.isArray(loaded) && loaded.length) await setData(loaded, false);
+      renderChips();
+      applyFilters();
+    })();
+  </script>
+</body>
+</html>
