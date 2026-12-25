@@ -94,7 +94,8 @@
     .view { display: none; padding: 10px 14px; }
     .view.active { display: block; }
     .feed { display: flex; flex-direction: column; gap: 12px; }
-    .cam-card { background: var(--glass); border: 1px solid var(--border); border-radius: 18px; overflow: hidden; }
+    .cam-card { background: var(--glass); border: 1px solid var(--border); border-radius: 18px; overflow: hidden; cursor: pointer; transition: transform 0.18s ease, border-color 0.18s ease; }
+    .cam-card:hover { transform: translateY(-3px); border-color: rgba(255, 255, 255, 0.28); }
     .cam-img-wrap { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #0a0c12; }
     .cam-img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .cam-fallback { display: none; width: 100%; height: 100%; align-items: center; justify-content: center; color: var(--muted); font-size: 13px; }
@@ -188,7 +189,43 @@
       background: rgba(15, 19, 30, 0.92); border-top: 1px solid var(--border);
       display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;
     }
-    .lb-action { height: 46px; border-radius: 12px; border: 1px solid var(--border); background: var(--glass); color: #fff; font-size: 14px; font-weight: 600; }
+    .lb-action { height: 46px; border-radius: 12px; border: 1px solid var(--border); background: var(--glass); color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }
+
+    /* Desktop-Navigation (nur ab 768px sichtbar) */
+    .desktop-nav { display: none; align-items: center; gap: 6px; margin-left: 12px; }
+    .desk-tab {
+      background: var(--glass); border: 1px solid var(--border); color: var(--muted);
+      padding: 7px 13px; border-radius: 999px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .desk-tab:hover { color: #fff; border-color: rgba(255, 255, 255, 0.3); }
+    .desk-tab.active { background: linear-gradient(135deg, #3b82f6, #2563eb); border-color: rgba(147, 197, 253, 0.5); color: #fff; }
+
+    @media (min-width: 768px) {
+      body { padding-bottom: 24px; }
+      .topbar { padding: 14px 24px; }
+      .desktop-nav { display: inline-flex; }
+      .bottom-nav { display: none; }
+      .chip-strip { padding: 12px 24px 6px; }
+      .view { padding: 12px 24px; max-width: 1600px; margin: 0 auto; }
+      .feed {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+        gap: 16px;
+      }
+      #map { height: calc(100vh - 190px); min-height: 520px; }
+      .lb-bottom {
+        max-width: 540px;
+        margin: 0 auto;
+        width: 100%;
+        border-radius: 16px 16px 0 0;
+        border-left: 1px solid var(--border);
+        border-right: 1px solid var(--border);
+      }
+      .toast { bottom: 24px; }
+    }
+    @media (min-width: 1280px) {
+      .feed { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+    }
 
     .empty {
       text-align: center; padding: 36px 18px; color: var(--muted);
@@ -208,7 +245,15 @@
 <body>
   <header class="topbar">
     <div class="topbar-row">
-      <h1 class="app-title">ASFINAG Webcams</h1>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <h1 class="app-title">ASFINAG Webcams</h1>
+        <nav class="desktop-nav" aria-label="Desktop Navigation">
+          <button class="desk-tab active" data-tab="viewCams">📹 Kameras</button>
+          <button class="desk-tab" data-tab="viewMap">🗺 Karte</button>
+          <button class="desk-tab" data-tab="viewFavs">★ Favoriten</button>
+          <button class="desk-tab" data-tab="viewImport">⚙️ Import</button>
+        </nav>
+      </div>
       <div class="top-actions">
         <span class="pill live" id="countdownPill">⏱ 60s</span>
         <button class="icon-round" id="locBtn" title="Standort verwenden (Kameras in der Nähe)">📍</button>
@@ -313,6 +358,118 @@
       { code: 'L232', name: 'L 232 Ranalt', slug: 'l-232-ranalter-strasse/' },
       { code: 'L233', name: 'L 233 Oberperfuss', slug: 'l-233-oberperfer-strasse/' }
     ];
+
+    const BUILTIN_TIROL_CAMS = [
+      {
+        wcs_id: 'TIROL_B182_CAM1',
+        webcam_name: 'B 182 Brennerstraße – Klamm (1)',
+        position_txt: 'B 182 Brennerstraße, km 34,00, Klamm',
+        direction_txt: 'Land Tirol',
+        road_id: 'B182',
+        km: 34.0,
+        wgs84_lat: 47.0247,
+        wgs84_lon: 11.4912,
+        url_campic: 'https://webcams.tirol.gv.at/ftpb182/aktuell/cam1.jpg',
+        url_singlescreen: 'https://webcams.tirol.gv.at/ftpb182/aktuell/cam1.jpg'
+      },
+      {
+        wcs_id: 'TIROL_B182_CAM2',
+        webcam_name: 'B 182 Brennerstraße – Klamm (2)',
+        position_txt: 'B 182 Brennerstraße, km 34,00, Klamm',
+        direction_txt: 'Land Tirol',
+        road_id: 'B182',
+        km: 34.0,
+        wgs84_lat: 47.0248,
+        wgs84_lon: 11.4915,
+        url_campic: 'https://webcams.tirol.gv.at/ftpb182/aktuell/cam2.jpg',
+        url_singlescreen: 'https://webcams.tirol.gv.at/ftpb182/aktuell/cam2.jpg'
+      },
+      {
+        wcs_id: 'TIROL_L10_CAM1',
+        webcam_name: 'L 10 Gschnitztalstraße (1)',
+        position_txt: 'L 10 Gschnitztalstraße',
+        direction_txt: 'Land Tirol',
+        road_id: 'L10',
+        km: 5.0,
+        wgs84_lat: 47.0392,
+        wgs84_lon: 11.3910,
+        url_campic: 'https://webcams.tirol.gv.at/ftpl10/aktuell/cam1.jpg',
+        url_singlescreen: 'https://webcams.tirol.gv.at/ftpl10/aktuell/cam1.jpg'
+      },
+      {
+        wcs_id: 'TIROL_L10_CAM2',
+        webcam_name: 'L 10 Gschnitztalstraße (2)',
+        position_txt: 'L 10 Gschnitztalstraße',
+        direction_txt: 'Land Tirol',
+        road_id: 'L10',
+        km: 5.1,
+        wgs84_lat: 47.0395,
+        wgs84_lon: 11.3913,
+        url_campic: 'https://webcams.tirol.gv.at/ftpl10/aktuell/cam2.jpg',
+        url_singlescreen: 'https://webcams.tirol.gv.at/ftpl10/aktuell/cam2.jpg'
+      },
+      {
+        wcs_id: 'TIROL_L228_CAM1',
+        webcam_name: 'L 228 Naviser Straße (1)',
+        position_txt: 'L 228 Naviser Straße',
+        direction_txt: 'Land Tirol',
+        road_id: 'L228',
+        km: 4.0,
+        wgs84_lat: 47.1310,
+        wgs84_lon: 11.4950,
+        url_campic: 'https://webcams.tirol.gv.at/ftpl228/aktuell/cam1.jpg',
+        url_singlescreen: 'https://webcams.tirol.gv.at/ftpl228/aktuell/cam1.jpg'
+      },
+      {
+        wcs_id: 'TIROL_L228_CAM2',
+        webcam_name: 'L 228 Naviser Straße (2)',
+        position_txt: 'L 228 Naviser Straße',
+        direction_txt: 'Land Tirol',
+        road_id: 'L228',
+        km: 4.1,
+        wgs84_lat: 47.1312,
+        wgs84_lon: 11.4954,
+        url_campic: 'https://webcams.tirol.gv.at/ftpl228/aktuell/cam2.jpg',
+        url_singlescreen: 'https://webcams.tirol.gv.at/ftpl228/aktuell/cam2.jpg'
+      },
+      {
+        wcs_id: 'TIROL_L229_CAM1',
+        webcam_name: 'L 229 Schmirntalstraße (1)',
+        position_txt: 'L 229 Schmirntalstraße',
+        direction_txt: 'Land Tirol',
+        road_id: 'L229',
+        km: 4.0,
+        wgs84_lat: 47.0650,
+        wgs84_lon: 11.5450,
+        url_campic: 'https://webcams.tirol.gv.at/ftpl229/aktuell/cam1.jpg',
+        url_singlescreen: 'https://webcams.tirol.gv.at/ftpl229/aktuell/cam1.jpg'
+      },
+      {
+        wcs_id: 'TIROL_L231_CAM1',
+        webcam_name: 'L 231 Obernbergtalstraße (1)',
+        position_txt: 'L 231 Obernbergtalstraße',
+        direction_txt: 'Land Tirol',
+        road_id: 'L231',
+        km: 4.0,
+        wgs84_lat: 47.0220,
+        wgs84_lon: 11.4350,
+        url_campic: 'https://webcams.tirol.gv.at/ftpl231/aktuell/cam1.jpg',
+        url_singlescreen: 'https://webcams.tirol.gv.at/ftpl231/aktuell/cam1.jpg'
+      },
+      {
+        wcs_id: 'TIROL_L231_CAM2',
+        webcam_name: 'L 231 Obernbergtalstraße (2)',
+        position_txt: 'L 231 Obernbergtalstraße',
+        direction_txt: 'Land Tirol',
+        road_id: 'L231',
+        km: 4.1,
+        wgs84_lat: 47.0223,
+        wgs84_lon: 11.4353,
+        url_campic: 'https://webcams.tirol.gv.at/ftpl231/aktuell/cam2.jpg',
+        url_singlescreen: 'https://webcams.tirol.gv.at/ftpl231/aktuell/cam2.jpg'
+      }
+    ];
+    const BUILTIN_TIROL_CODES = new Set(BUILTIN_TIROL_CAMS.map(c => c.road_id));
 
     const compactCam = (c) => ({
       wcs_id: c.wcs_id,
@@ -452,12 +609,13 @@
         if (Array.isArray(raw.favRoads)) { favRoads = new Set(raw.favRoads.map(String)); await saveFavRoads(); }
         raw = raw.webcams;
       }
-      const compact = extractList(raw).map(compactCam);
-      allCams = compact.map(c => ({ ...c, _road: getRoadCode(c), _id: camId(c), _kmNum: parseKm(c) }));
+      const imported = extractList(raw).map(compactCam).filter(c => !String(c.wcs_id || '').startsWith('TIROL_'));
+      const merged = [...imported, ...BUILTIN_TIROL_CAMS];
+      allCams = merged.map(c => ({ ...c, _road: getRoadCode(c), _id: camId(c), _kmNum: parseKm(c) }));
       if (persist) {
         let ok = false;
-        try { await idbSave(compact); ok = true; } catch {}
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(compact)); ok = true; } catch {}
+        try { await idbSave(imported); ok = true; } catch {}
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(imported)); ok = true; } catch {}
         toast(ok ? `${allCams.length} Kameras gespeichert` : 'Browser blockiert Speicher (file://)');
       }
       renderChips();
@@ -468,13 +626,17 @@
       const roads = [...new Set(allCams.map(c => c._road).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de', { numeric: true }));
       const sorted = [...roads.filter(r => favRoads.has(r)), ...roads.filter(r => !favRoads.has(r))];
       const nearChip = `<button class="chip ${selectedRoad === '__NEAR__' ? 'active' : ''}" data-road="__NEAR__">📍 Nähe</button>`;
-      const tirolChips = TIROL_ROADS.map(r => `<a class="chip" href="${esc(TIROL_BASE + r.slug)}" target="_blank" rel="noreferrer" style="text-decoration:none;">🏔 ${esc(r.code)}</a>`).join('');
+      const tirolChips = TIROL_ROADS
+        .filter(r => !BUILTIN_TIROL_CODES.has(r.code))
+        .map(r => `<a class="chip" href="${esc(TIROL_BASE + r.slug)}" target="_blank" rel="noreferrer" style="text-decoration:none;">🏔 ${esc(r.code)}</a>`)
+        .join('');
       $('roadChips').innerHTML =
         nearChip +
         `<button class="chip ${selectedRoad === '' ? 'active' : ''}" data-road="">Alle (${allCams.length})</button>` +
         sorted.map(r => {
           const f = favRoads.has(r);
-          return `<button class="chip ${f ? 'fav-road' : ''} ${selectedRoad === r ? 'active' : ''}" data-road="${esc(r)}">${f ? '★ ' : ''}${esc(r)}</button>`;
+          const prefix = f ? '★ ' : (BUILTIN_TIROL_CODES.has(r) ? '🏔 ' : '');
+          return `<button class="chip ${f ? 'fav-road' : ''} ${selectedRoad === r ? 'active' : ''}" data-road="${esc(r)}">${prefix}${esc(r)}</button>`;
         }).join('') +
         tirolChips;
       const btn = $('favRoadToggle'), af = selectedRoad && selectedRoad !== '__NEAR__' && favRoads.has(selectedRoad);
@@ -624,12 +786,15 @@
     $('sortOrder').addEventListener('change', applyFilters);
     $('refreshBtn').addEventListener('click', () => { refreshAll(); toast('Aktualisiert'); });
 
-    document.querySelectorAll('.nav-btn').forEach(btn => btn.addEventListener('click', () => {
-      currentTab = btn.dataset.tab;
-      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b === btn));
-      document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === currentTab));
-      if (currentTab === 'viewMap') renderMap();
-    }));
+    function switchTab(tabId) {
+      currentTab = tabId;
+      document.querySelectorAll('.nav-btn, .desk-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
+      document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === tabId));
+      if (tabId === 'viewMap') renderMap();
+    }
+    document.querySelectorAll('.nav-btn, .desk-tab').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
 
     document.addEventListener('click', (e) => {
       const fb = e.target.closest('[data-fav]');
@@ -667,6 +832,14 @@
       const dx = e.changedTouches[0].clientX - tx;
       if (Math.abs(dx) > 55) openLightbox(dx < 0 ? currentIdx + 1 : currentIdx - 1);
     }, { passive: true });
+
+    // Tastatursteuerung für Desktop im Vollbild
+    document.addEventListener('keydown', (e) => {
+      if (!$('lightbox').classList.contains('open')) return;
+      if (e.key === 'Escape') closeLightbox();
+      if (e.key === 'ArrowLeft') openLightbox(currentIdx - 1);
+      if (e.key === 'ArrowRight') openLightbox(currentIdx + 1);
+    });
 
     $('fileInput').addEventListener('change', async (e) => {
       const f = e.target.files?.[0]; if (!f) return;
@@ -718,7 +891,7 @@
       let loaded = null;
       try { loaded = await idbLoad(); } catch {}
       if (!loaded) { try { loaded = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch {} }
-      if (Array.isArray(loaded) && loaded.length) await setData(loaded, false);
+      await setData(Array.isArray(loaded) ? loaded : [], false);
       renderChips();
       applyFilters();
     })();
