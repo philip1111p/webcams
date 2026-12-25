@@ -611,7 +611,9 @@
         raw = raw.webcams;
       }
       const imported = extractList(raw).map(compactCam).filter(c => !String(c.wcs_id || '').startsWith('TIROL_'));
-      const merged = [...imported, ...BUILTIN_TIROL_CAMS];
+      const existingUrls = new Set(imported.map(c => toUrl(c.url_campic || c.url_singlescreen || '').toLowerCase().split('?')[0]));
+      const extraTirol = BUILTIN_TIROL_CAMS.filter(c => !existingUrls.has(toUrl(c.url_campic || c.url_singlescreen || '').toLowerCase().split('?')[0]));
+      const merged = [...imported, ...extraTirol];
       allCams = merged.map(c => ({ ...c, _road: getRoadCode(c), _id: camId(c), _kmNum: parseKm(c) }));
       if (persist) {
         let ok = false;
