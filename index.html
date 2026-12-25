@@ -132,6 +132,7 @@
       border: 1px solid var(--border);
     }
     .cam-pin { width: 22px; height: 22px; border-radius: 50%; border: 3px solid #fff; background: #2563eb; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5); }
+    .cam-pin.tirol { background: #10b981; border-color: #ecfdf5; }
     .cam-pin.fav { background: #f59e0b; width: 26px; height: 26px; }
     .map-popup { width: 210px; color: #111; font-family: system-ui, sans-serif; }
     .map-popup img { width: 100%; height: 118px; object-fit: cover; border-radius: 6px; margin-bottom: 6px; background: #111; }
@@ -734,10 +735,10 @@
       filteredCams.forEach((c, idx) => {
         const lat = Number(c.wgs84_lat), lon = Number(c.wgs84_lon);
         if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
-        const isFav = favIds.has(c._id), sz = isFav ? 26 : 22;
-        const icon = L.divIcon({ className: '', html: `<div class="cam-pin${isFav ? ' fav' : ''}"></div>`, iconSize: [sz, sz], iconAnchor: [sz/2, sz/2] });
+        const isFav = favIds.has(c._id), isTirol = String(c.wcs_id || '').startsWith('TIROL_'), sz = isFav ? 26 : 22;
+        const icon = L.divIcon({ className: '', html: `<div class="cam-pin${isTirol ? ' tirol' : ''}${isFav ? ' fav' : ''}"></div>`, iconSize: [sz, sz], iconAnchor: [sz/2, sz/2] });
         const m = L.marker([lat, lon], { icon }).bindPopup(() =>
-          `<div class="map-popup"><img src="${esc(withBust(toUrl(c.url_campic || c.url_singlescreen || ''), cacheBust))}" /><strong>${esc(c.webcam_name || c.wcs_id || 'Kamera')}</strong><button onclick="openFromMap(${idx})">Vollbild öffnen</button></div>`
+          `<div class="map-popup"><img src="${esc(withBust(toUrl(c.url_campic || c.url_singlescreen || ''), cacheBust))}" /><strong>${isTirol ? '🏔 ' : ''}${esc(c.webcam_name || c.wcs_id || 'Kamera')}</strong><button onclick="openFromMap(${idx})">Vollbild öffnen</button></div>`
         );
         markerCluster.addLayer(m);
         bounds.push([lat, lon]);
